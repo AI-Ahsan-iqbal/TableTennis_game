@@ -1,0 +1,755 @@
+<title>Neon table tennis</title>
+<meta name="claude:search" content="A one-player table tennis game against a robot with Easy, Normal and Hard levels. Play and pause button, mouse locked inside the game, Esc to pause, synth background music and goal sound effects. Neon cyan, green and black arcade look, first to 11 points. Similar to Pong or ping pong.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: one centered column. Scoreboard with the play/pause button in its middle, the table below, then difficulty and sound controls. */
+  :root {
+    --bg: #04090b;
+    --panel: #0a1518;
+    --line: #14343c;
+    --cyan: #22e6f2;
+    --green: #3dff8a;
+    --fg: #e6fbff;
+    --muted: #7fa8b0;
+    --font-display: "Chakra Petch", "Trebuchet MS", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    padding-block: 20px 28px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.6rem, 5vw, 2.3rem);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    margin: 0;
+    line-height: 1.1;
+    color: var(--cyan);
+    text-shadow: 0 0 18px rgba(34, 230, 242, .45);
+    text-wrap: balance;
+  }
+  .sub { margin: 4px 0 0; color: var(--muted); }
+
+  .board {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 16px;
+  }
+  .side { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+  .side.bot { justify-content: flex-end; }
+  .lbl { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: transparent; border: 1px solid var(--line); }
+  .dot.on { background: currentColor; border-color: currentColor; box-shadow: 0 0 10px currentColor; }
+  .you .dot { color: var(--cyan); }
+  .bot .dot { color: var(--green); }
+  .n { font-family: var(--font-display); font-weight: 700; font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .you .n { color: var(--cyan); }
+  .bot .n { color: var(--green); }
+  .mid { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #diffName { font-family: var(--font-display); font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 5 / 3;
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #030607;
+    touch-action: none;
+    cursor: none;
+  }
+  .status { margin: 0; min-height: 1.5em; color: var(--fg); text-align: center; }
+
+  .ctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .ctl .right { display: flex; flex-wrap: wrap; gap: 10px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  button {
+    font: inherit;
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--fg);
+    background: transparent;
+    border: 0;
+    padding: 10px 16px;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--cyan); color: #021012; font-weight: 700; }
+  .seg button:hover:not([aria-pressed="true"]) { background: #0f2328; }
+  #pp {
+    border: 1px solid var(--cyan);
+    border-radius: 999px;
+    color: var(--cyan);
+    background: rgba(34, 230, 242, .08);
+    padding: 6px 18px;
+    min-height: 40px;
+    min-width: 124px;
+    font-weight: 700;
+  }
+  #pp:hover { background: rgba(34, 230, 242, .2); }
+  #restart { border: 1px solid var(--green); border-radius: 8px; color: var(--green); }
+  #restart:hover { background: rgba(61, 255, 138, .12); }
+  #snd { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  #snd:hover { background: #0f2328; }
+  button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .help { margin: 0; color: var(--muted); font-size: .85rem; }
+  kbd { font-family: var(--font-body); font-size: .8rem; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--fg); }
+
+  @media (max-width: 480px) {
+    .n { font-size: 1.9rem; }
+    .board { padding: 8px 12px; gap: 8px; }
+    #pp { min-width: 104px; padding: 6px 12px; }
+    .seg button { padding: 10px 12px; }
+  }
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>Neon table tennis</h1>
+    <p class="sub">You against the robot. First to 11 points, win by 2.</p>
+  </header>
+
+  <section class="board" aria-label="Scoreboard">
+    <div class="side you"><span class="lbl"><span class="dot" id="dotYou"></span>You</span><span class="n" id="ps">0</span></div>
+    <div class="mid">
+      <button id="pp" type="button"><span id="ppIcon">▶</span> <span id="ppText">Play</span></button>
+      <span id="diffName">Normal</span>
+    </div>
+    <div class="side bot"><span class="n" id="rs">0</span><span class="lbl">Robot<span class="dot" id="dotBot"></span></span></div>
+  </section>
+
+  <canvas id="c" aria-label="Table tennis table. Move the left paddle up and down."></canvas>
+  <p class="status" id="status" aria-live="polite"></p>
+
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Robot difficulty">
+      <button id="d-easy" type="button" aria-pressed="false">1 Easy</button>
+      <button id="d-normal" type="button" aria-pressed="true">2 Normal</button>
+      <button id="d-hard" type="button" aria-pressed="false">3 Hard</button>
+    </div>
+    <div class="right">
+      <button id="snd" type="button" aria-pressed="true">Sound: On</button>
+      <button id="restart" type="button">New game</button>
+    </div>
+  </div>
+
+  <p class="help">Press <kbd>Space</kbd> or Play to start. Your mouse stays locked inside the game while you play, and <kbd>Esc</kbd> pauses it and frees the mouse. Move with the mouse, a finger drag, <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>. Serve with a click, a tap or <kbd>Space</kbd>. Keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> change difficulty and start a new game.</p>
+</main>
+
+<script>
+(function () {
+  var W = 800, H = 480, DPR = 2;
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.scale(DPR, DPR);
+
+  var CYAN = '#22e6f2', GREEN = '#3dff8a';
+  var PH = 92, PW = 12, R = 8, MARGIN = 26, MAXS = 12;
+  var YMIN = 28, YMAX = H - 28;
+
+  var LV = {
+    easy:   { name: 'Easy',   speed: 3.3, err: 60, slip: 0.30, ballV: 5.0, trackX: W * 0.45, predict: false },
+    normal: { name: 'Normal', speed: 5.2, err: 30, slip: 0.12, ballV: 6.0, trackX: W * 0.22, predict: false },
+    hard:   { name: 'Hard',   speed: 7.6, err: 10, slip: 0.06, ballV: 7.0, trackX: 0,       predict: true  }
+  };
+
+  var diff = 'normal';
+  var pS = 0, rS = 0;
+  var py = H / 2, ty = H / 2, ry = H / 2;
+  var state = 'ready';      // ready, play, over
+  var server = 'player';
+  var winner = null;
+  var serveTimer = 0;
+  var errOff = 0;
+  var trail = [];
+  var lastMsg = '';
+  var paused = true;        // the game opens paused until Play or Space
+  var started = false;
+  var ball = { x: 0, y: 0, vx: 0, vy: 0, s: 0 };
+  var keys = { up: false, down: false };
+
+  var elPs = document.getElementById('ps');
+  var elRs = document.getElementById('rs');
+  var elStatus = document.getElementById('status');
+  var elDiff = document.getElementById('diffName');
+  var dotYou = document.getElementById('dotYou');
+  var dotBot = document.getElementById('dotBot');
+  var elPpIcon = document.getElementById('ppIcon');
+  var elPpText = document.getElementById('ppText');
+  var elSnd = document.getElementById('snd');
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  /* ---------- Audio: all sound is synthesized, no files ---------- */
+  var AU = { ctx: null, master: null, musicG: null, sfxG: null, noiseBuf: null, muted: false, next: 0, step: 0 };
+  var ROOTS = [45, 41, 48, 43];                       // A, F, C, G
+  var CHORDS = [[57, 60, 64, 69], [53, 57, 60, 65], [60, 64, 67, 72], [55, 59, 62, 67]];
+  var PAT = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 2, 1];
+  var SD = 60 / 124 / 4;                              // one sixteenth note at 124 bpm
+
+  function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function ensureAudio() {
+    if (AU.ctx) return AU.ctx;
+    var C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    try {
+      var c = new C();
+      AU.ctx = c;
+      AU.master = c.createGain(); AU.master.gain.value = AU.muted ? 0 : 1; AU.master.connect(c.destination);
+      AU.musicG = c.createGain(); AU.musicG.gain.value = 0.16; AU.musicG.connect(AU.master);
+      AU.sfxG = c.createGain(); AU.sfxG.gain.value = 0.5; AU.sfxG.connect(AU.master);
+      var b = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      var d = b.getChannelData(0);
+      for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      AU.noiseBuf = b;
+      AU.next = c.currentTime + 0.1;
+      setInterval(schedule, 30);
+    } catch (e) { AU.ctx = null; }
+    return AU.ctx;
+  }
+
+  function tone(dest, freq, t, dur, type, vol, cut, slideTo) {
+    var c = AU.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (cut) {
+      var f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut;
+      o.connect(f); f.connect(g);
+    } else { o.connect(g); }
+    g.connect(dest);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  function noise(dest, t, dur, vol, type, freq) {
+    var c = AU.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = AU.noiseBuf;
+    f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(dest);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+
+  function schedule() {
+    var c = AU.ctx;
+    if (!c) return;
+    if (AU.next < c.currentTime - 0.2) AU.next = c.currentTime + 0.05;
+    while (AU.next < c.currentTime + 0.15) {
+      var s = AU.step % 64, bar = Math.floor(s / 16), k = s % 16, t = AU.next;
+      if (k % 4 === 0) tone(AU.musicG, 150, t, 0.2, 'sine', 0.9, null, 40);            // kick
+      if (k % 4 === 2) noise(AU.musicG, t, 0.05, 0.25, 'highpass', 7000);              // hat
+      if (k === 4 || k === 12) noise(AU.musicG, t, 0.14, 0.35, 'bandpass', 1800);      // snare
+      if (k % 2 === 0) tone(AU.musicG, mf(ROOTS[bar] + (k % 8 === 6 ? 12 : 0)), t, SD * 1.8, 'sawtooth', 0.5, 500); // bass
+      tone(AU.musicG, mf(CHORDS[bar][PAT[k]]), t, SD * 0.9, 'square', 0.16, 2400);     // arpeggio
+      AU.step++; AU.next += SD;
+    }
+  }
+
+  function sfxHit() {
+    if (!AU.ctx) return;
+    tone(AU.sfxG, 880, AU.ctx.currentTime, 0.07, 'triangle', 0.35);
+  }
+
+  function sfxGoal(youScored) {
+    var c = AU.ctx;
+    if (!c) return;
+    var t = c.currentTime + 0.02;
+    if (youScored) {
+      [72, 76, 79, 84].forEach(function (m, i) { tone(AU.sfxG, mf(m), t + i * 0.08, 0.35, 'triangle', 0.6); });
+      [72, 76, 79, 84, 88].forEach(function (m) { tone(AU.sfxG, mf(m), t + 0.36, 0.9, 'sine', 0.3); });
+      noise(AU.sfxG, t, 0.9, 0.5, 'bandpass', 1400);
+    } else {
+      tone(AU.sfxG, 300, t, 0.6, 'sawtooth', 0.45, 900, 90);
+      tone(AU.sfxG, 150, t + 0.1, 0.5, 'square', 0.25, 600, 60);
+    }
+  }
+
+  function setMuted(m) {
+    AU.muted = m;
+    if (AU.master) AU.master.gain.value = m ? 0 : 1;
+    elSnd.textContent = m ? 'Sound: Off' : 'Sound: On';
+    elSnd.setAttribute('aria-pressed', String(!m));
+  }
+
+  /* ---------- Pause, resume and mouse lock ---------- */
+  function lockPointer() {
+    try {
+      var p = cv.requestPointerLock();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+  function unlockPointer() {
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+  }
+  function pause() {
+    if (paused) return;
+    paused = true;
+    unlockPointer();
+    if (AU.ctx) { try { AU.ctx.suspend(); } catch (e) {} }
+    updateUI();
+  }
+  function resume() {
+    var c = ensureAudio();
+    started = true; paused = false;
+    if (c && c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+    lockPointer();
+    updateUI();
+  }
+  function toggle() { if (paused) resume(); else pause(); }
+
+  document.addEventListener('pointerlockchange', function () {
+    if (document.pointerLockElement !== cv && !paused) pause();   // Esc while locked
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
+
+  /* ---------- Game logic ---------- */
+  function whoServes() {
+    var t = pS + rS;
+    if (pS >= 10 && rS >= 10) return t % 2 === 0 ? 'player' : 'robot';
+    return Math.floor(t / 2) % 2 === 0 ? 'player' : 'robot';
+  }
+
+  function placeBall() {
+    if (server === 'player') { ball.x = MARGIN + PW + R + 2; ball.y = py; }
+    else { ball.x = W - MARGIN - PW - R - 2; ball.y = ry; }
+    ball.vx = 0; ball.vy = 0;
+  }
+
+  function rollError() {
+    var L = LV[diff];
+    errOff = rand(-L.err, L.err);
+    if (Math.random() < L.slip) errOff += (Math.random() < 0.5 ? -1 : 1) * 70;
+  }
+
+  function serve() {
+    var L = LV[diff];
+    var ang = rand(-0.35, 0.35);
+    var dir = server === 'player' ? 1 : -1;
+    ball.s = L.ballV;
+    ball.vx = dir * Math.cos(ang) * ball.s;
+    ball.vy = Math.sin(ang) * ball.s;
+    state = 'play';
+    trail = [];
+    rollError();
+    updateUI();
+  }
+
+  function newGame() {
+    pS = 0; rS = 0; winner = null; server = 'player'; state = 'ready';
+    serveTimer = 0; lastMsg = ''; trail = [];
+    placeBall();
+    updateUI();
+  }
+
+  function setDiff(d) {
+    diff = d;
+    ['easy', 'normal', 'hard'].forEach(function (k) {
+      document.getElementById('d-' + k).setAttribute('aria-pressed', String(k === d));
+    });
+    elDiff.textContent = LV[d].name;
+    newGame();
+  }
+
+  function point(who) {
+    if (who === 'player') { pS++; lastMsg = 'Goal! Point for you.'; } else { rS++; lastMsg = 'Goal for the robot.'; }
+    sfxGoal(who === 'player');
+    trail = [];
+    var lead = Math.abs(pS - rS);
+    if ((pS >= 11 || rS >= 11) && lead >= 2) {
+      winner = who; state = 'over';
+      lastMsg = who === 'player' ? 'You win the match.' : 'The robot wins the match.';
+    } else {
+      state = 'ready'; server = whoServes(); serveTimer = 0; placeBall();
+    }
+    updateUI();
+  }
+
+  function updateUI() {
+    elPs.textContent = pS;
+    elRs.textContent = rS;
+    dotYou.classList.toggle('on', state !== 'over' && server === 'player');
+    dotBot.classList.toggle('on', state !== 'over' && server === 'robot');
+    elPpIcon.textContent = paused ? '▶' : '❚❚';
+    elPpText.textContent = paused ? 'Play' : 'Pause';
+    var msg;
+    if (paused) msg = started ? 'Paused. Press Space or Play to continue.' : 'Press Space or the Play button to start.';
+    else if (state === 'over') msg = lastMsg + ' Click, tap or press Space to play again.';
+    else if (state === 'ready') msg = (lastMsg ? lastMsg + ' ' : '') + (server === 'player' ? 'Your serve: click, tap or press Space.' : 'Robot is serving.');
+    else msg = 'Rally on. Esc pauses.';
+    elStatus.textContent = msg;
+  }
+
+  function predictY() {
+    var rx = W - MARGIN - PW - R;
+    if (ball.vx <= 0) return ball.y;
+    var t = (rx - ball.x) / ball.vx;
+    var yy = ball.y + ball.vy * t;
+    var L2 = YMAX - YMIN;
+    var m = (((yy - YMIN) % (2 * L2)) + 2 * L2) % (2 * L2);
+    if (m > L2) m = 2 * L2 - m;
+    return m + YMIN;
+  }
+
+  function hit(padY, dir, xSet) {
+    ball.x = xSet;
+    var rel = clamp((ball.y - padY) / (PH / 2), -1, 1);
+    var ang = rel * 0.85;
+    ball.s = Math.min(ball.s * 1.05, MAXS);
+    ball.vx = dir * Math.cos(ang) * ball.s;
+    ball.vy = Math.sin(ang) * ball.s;
+    sfxHit();
+  }
+
+  function update(dt) {
+    var L = LV[diff];
+
+    // Player paddle
+    var k = (keys.up ? -1 : 0) + (keys.down ? 1 : 0);
+    if (k) ty += k * 9 * dt;
+    ty = clamp(ty, PH / 2, H - PH / 2);
+    py += clamp(ty - py, -16 * dt, 16 * dt);
+
+    // Robot paddle
+    var target = H / 2, sp = L.speed * 0.45;
+    if (state === 'play' && ball.vx > 0 && ball.x > L.trackX) {
+      target = (L.predict ? predictY() : ball.y) + errOff;
+      sp = L.speed;
+    } else if (state !== 'play') {
+      target = ry; // hold position while the ball is dead
+    }
+    var dr = target - ry;
+    if (Math.abs(dr) > 3) ry += clamp(dr, -sp * dt, sp * dt);
+    ry = clamp(ry, PH / 2, H - PH / 2);
+
+    if (state === 'ready') {
+      placeBall();
+      if (server === 'robot') {
+        serveTimer += dt * 16.667;
+        if (serveTimer > 900) serve();
+      }
+    } else if (state === 'play') {
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      if (ball.y < YMIN) { ball.y = YMIN; ball.vy = Math.abs(ball.vy); }
+      if (ball.y > YMAX) { ball.y = YMAX; ball.vy = -Math.abs(ball.vy); }
+
+      var px = MARGIN + PW;
+      if (ball.vx < 0 && ball.x - R <= px && ball.x + R >= MARGIN && Math.abs(ball.y - py) <= PH / 2 + R * 0.6) {
+        hit(py, 1, px + R);
+        rollError();
+      }
+      var rx = W - MARGIN - PW;
+      if (ball.vx > 0 && ball.x + R >= rx && ball.x - R <= W - MARGIN && Math.abs(ball.y - ry) <= PH / 2 + R * 0.6) {
+        hit(ry, -1, rx - R);
+      }
+
+      trail.push({ x: ball.x, y: ball.y });
+      if (trail.length > 10) trail.shift();
+
+      if (ball.x < -20) point('robot');
+      else if (ball.x > W + 20) point('player');
+    }
+  }
+
+  /* ---------- Drawing ---------- */
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  }
+
+  function paddle(x, y, color, dir) {
+    var cx = x + PW / 2;
+    ctx.save();
+    // shadow on the table
+    ctx.fillStyle = 'rgba(0,0,0,.3)';
+    ctx.beginPath(); ctx.ellipse(cx + 3, y + 4, PW / 2 + 3, PH / 2, 0, 0, Math.PI * 2); ctx.fill();
+    // handle with grip rings
+    var hx = dir < 0 ? x - 20 : x + PW - 4;
+    ctx.fillStyle = '#16262a';
+    rr(hx, y - 5, 24, 10, 4); ctx.fill();
+    ctx.strokeStyle = color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (var i = 0; i < 3; i++) { var gx = hx + 6 + i * 5; ctx.moveTo(gx, y - 4); ctx.lineTo(gx, y + 4); }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // blade: dark rim, colored rubber, highlight
+    ctx.shadowColor = color; ctx.shadowBlur = 14;
+    ctx.fillStyle = '#071417';
+    ctx.beginPath(); ctx.ellipse(cx, y, PW / 2 + 3, PH / 2 + 1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.ellipse(cx, y, PW / 2 + 0.5, PH / 2 - 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.ellipse(cx - 1.5, y - 6, 1.4, PH / 2 - 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTable() {
+    // outer frame and neon edge
+    ctx.fillStyle = '#02080a';
+    rr(4, 4, W - 8, H - 8, 14); ctx.fill();
+    var edge = ctx.createLinearGradient(0, 0, 0, H);
+    edge.addColorStop(0, '#0d3a44'); edge.addColorStop(1, '#06222a');
+    ctx.fillStyle = edge;
+    rr(8, 8, W - 16, H - 16, 12); ctx.fill();
+
+    // playing surface
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#0a4a2c'); g.addColorStop(0.5, '#07381f'); g.addColorStop(1, '#042a17');
+    ctx.fillStyle = g;
+    rr(14, 14, W - 28, H - 28, 8); ctx.fill();
+
+    ctx.save();
+    rr(14, 14, W - 28, H - 28, 8); ctx.clip();
+    // each side is tinted in its player's color
+    var lt = ctx.createLinearGradient(14, 0, W / 2, 0);
+    lt.addColorStop(0, 'rgba(34,230,242,.16)'); lt.addColorStop(1, 'rgba(34,230,242,0)');
+    ctx.fillStyle = lt; ctx.fillRect(14, 14, W / 2 - 14, H - 28);
+    var rt = ctx.createLinearGradient(W - 14, 0, W / 2, 0);
+    rt.addColorStop(0, 'rgba(61,255,138,.16)'); rt.addColorStop(1, 'rgba(61,255,138,0)');
+    ctx.fillStyle = rt; ctx.fillRect(W / 2, 14, W / 2 - 14, H - 28);
+    // neon grid: cyan on your side, green on the robot's side, brighter lines every 4 cells
+    var cell = 32;
+    function grid(x0, x1, col) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x0, 14, x1 - x0, H - 28); ctx.clip();
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+      var k, m, x, y;
+      for (k = -13; k <= 13; k++) {
+        x = W / 2 + k * cell;
+        ctx.globalAlpha = (k % 4 === 0) ? 0.34 : 0.16;
+        ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x, H - 14); ctx.stroke();
+      }
+      for (m = -8; m <= 8; m++) {
+        y = H / 2 + m * cell;
+        ctx.globalAlpha = (m % 4 === 0) ? 0.34 : 0.16;
+        ctx.beginPath(); ctx.moveTo(14, y); ctx.lineTo(W - 14, y); ctx.stroke();
+      }
+      ctx.globalAlpha = 0.5;
+      for (k = -13; k <= 13; k++) {
+        for (m = -8; m <= 8; m++) {
+          ctx.fillRect(W / 2 + k * cell - 1.5, H / 2 + m * cell - 1.5, 3, 3);
+        }
+      }
+      ctx.restore();
+    }
+    grid(14, W / 2, '#22e6f2');
+    grid(W / 2, W - 14, '#3dff8a');
+    // sheen
+    var sh = ctx.createLinearGradient(0, 0, W * 0.7, H);
+    sh.addColorStop(0, 'rgba(255,255,255,.07)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sh; ctx.fillRect(14, 14, W - 28, H - 28);
+    ctx.restore();
+
+    // table title: cyan to green to lime gradient with a black outline, stacked across the net
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '700 100px "Chakra Petch", "Trebuchet MS", sans-serif';
+    ctx.lineJoin = 'round';
+    var tg = ctx.createLinearGradient(W / 2 - 250, 0, W / 2 + 250, 0);
+    tg.addColorStop(0, '#22e6f2'); tg.addColorStop(0.5, '#3dff8a'); tg.addColorStop(1, '#d9ff4f');
+    ctx.lineWidth = 6; ctx.strokeStyle = '#000000';
+    ctx.strokeText('TABLE', W / 2, H / 2 - 16);
+    ctx.strokeText('TENNIS', W / 2, H / 2 + 86);
+    ctx.shadowColor = 'rgba(34, 230, 242, .55)'; ctx.shadowBlur = 18;
+    ctx.fillStyle = tg;
+    ctx.fillText('TABLE', W / 2, H / 2 - 16);
+    ctx.fillText('TENNIS', W / 2, H / 2 + 86);
+    ctx.restore();
+
+    // boundary lines and center line
+    ctx.save();
+    ctx.strokeStyle = 'rgba(230,251,255,.85)'; ctx.lineWidth = 2;
+    ctx.shadowColor = CYAN; ctx.shadowBlur = 10;
+    rr(24, 24, W - 48, H - 48, 4); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(230,251,255,.35)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(24, H / 2); ctx.lineTo(W - 24, H / 2); ctx.stroke();
+
+    // neon table edge
+    ctx.save();
+    ctx.strokeStyle = CYAN; ctx.lineWidth = 3; ctx.shadowColor = CYAN; ctx.shadowBlur = 16;
+    rr(8, 8, W - 16, H - 16, 12); ctx.stroke();
+    ctx.restore();
+
+    // net: shadow, mesh, green cord, posts
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.fillRect(W / 2 + 2, 14, 7, H - 28);
+    ctx.save();
+    ctx.fillStyle = 'rgba(230,251,255,.12)';
+    ctx.fillRect(W / 2 - 3, 8, 6, H - 16);
+    ctx.setLineDash([2, 4]);
+    ctx.strokeStyle = 'rgba(230,251,255,.75)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(W / 2, 10); ctx.lineTo(W / 2, H - 10); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = GREEN; ctx.lineWidth = 2; ctx.shadowColor = GREEN; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.moveTo(W / 2, 6); ctx.lineTo(W / 2, H - 6); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = CYAN;
+    rr(W / 2 - 7, 2, 14, 8, 3); ctx.fill();
+    rr(W / 2 - 7, H - 10, 14, 8, 3); ctx.fill();
+  }
+
+  function drawBall() {
+    // shadow on the table
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.ellipse(ball.x + 3, ball.y + 5, R, R * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    // glossy sphere
+    ctx.save();
+    ctx.shadowColor = CYAN; ctx.shadowBlur = 18;
+    var bg = ctx.createRadialGradient(ball.x - 2.5, ball.y - 3, 1, ball.x, ball.y, R);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.55, '#d6fff8'); bg.addColorStop(1, '#4fe3ea');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, R, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // mark that rolls with the ball
+    ctx.save();
+    ctx.translate(ball.x, ball.y);
+    ctx.rotate((ball.x + ball.y) * 0.12);
+    ctx.strokeStyle = 'rgba(2,24,28,.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.55, 0.3, 2.2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function overlayText(big, small, color) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(3, 6, 7, .72)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = color;
+    ctx.shadowColor = color; ctx.shadowBlur = 18;
+    ctx.font = '700 44px "Chakra Petch", "Trebuchet MS", sans-serif';
+    ctx.fillText(big, W / 2, H / 2 - 6);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#e6fbff';
+    ctx.font = '500 18px "Inter", sans-serif';
+    ctx.fillText(small, W / 2, H / 2 + 30);
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.fillStyle = '#030607';
+    ctx.fillRect(0, 0, W, H);
+
+    drawTable();
+
+    // Ball trail
+    for (var i = 0; i < trail.length; i++) {
+      var a = (i + 1) / trail.length;
+      ctx.fillStyle = 'rgba(34, 230, 242,' + (a * 0.25).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, R * (0.4 + a * 0.5), 0, Math.PI * 2); ctx.fill();
+    }
+
+    paddle(MARGIN, py, CYAN, -1);
+    paddle(W - MARGIN - PW, ry, GREEN, 1);
+
+    drawBall();
+
+    if (!paused && state === 'ready' && server === 'player') {
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.fillStyle = CYAN;
+      ctx.font = '600 18px "Chakra Petch", sans-serif';
+      ctx.fillText('CLICK / TAP / SPACE TO SERVE', W / 2, H - 28);
+      ctx.restore();
+    }
+    if (paused) {
+      overlayText(started ? 'PAUSED' : 'NEON TABLE TENNIS', started ? 'Press Space or Play to continue' : 'Press Space or Play to start. Esc pauses.', CYAN);
+    } else if (state === 'over') {
+      if (winner === 'player') overlayText('YOU WIN', pS + ' : ' + rS + '  Click or press Space to play again', CYAN);
+      else overlayText('ROBOT WINS', pS + ' : ' + rS + '  Click or press Space to play again', GREEN);
+    }
+  }
+
+  /* ---------- Input ---------- */
+  function onMove(e) {
+    if (paused) return;
+    var r = cv.getBoundingClientRect();
+    if (document.pointerLockElement === cv) {
+      ty = clamp(ty + e.movementY * (H / r.height), PH / 2, H - PH / 2);
+    } else {
+      ty = clamp(((e.clientY - r.top) / r.height) * H, PH / 2, H - PH / 2);
+    }
+  }
+  function action() {
+    if (paused) { resume(); return; }
+    if (state === 'over') newGame();
+    else if (state === 'ready' && server === 'player') serve();
+  }
+  cv.addEventListener('pointermove', onMove);
+  cv.addEventListener('pointerdown', function (e) {
+    if (!paused && document.pointerLockElement !== cv) onMove(e);
+    action();
+  });
+  window.addEventListener('keydown', function (e) {
+    var key = e.key;
+    if (key === 'Escape') { pause(); }
+    else if (key === 'ArrowUp' || key === 'w' || key === 'W') { keys.up = true; e.preventDefault(); }
+    else if (key === 'ArrowDown' || key === 's' || key === 'S') { keys.down = true; e.preventDefault(); }
+    else if (key === ' ' || key === 'Spacebar') {
+      e.preventDefault();
+      if (!e.repeat) action();
+    }
+    else if (key === '1') setDiff('easy');
+    else if (key === '2') setDiff('normal');
+    else if (key === '3') setDiff('hard');
+  });
+  window.addEventListener('keyup', function (e) {
+    var key = e.key;
+    if (key === 'ArrowUp' || key === 'w' || key === 'W') keys.up = false;
+    if (key === 'ArrowDown' || key === 's' || key === 'S') keys.down = false;
+    if (key === ' ' || key === 'Spacebar') e.preventDefault();
+  });
+
+  function bind(id, fn) {
+    var b = document.getElementById(id);
+    b.addEventListener('click', function () { fn(); b.blur(); });
+  }
+  bind('d-easy', function () { setDiff('easy'); });
+  bind('d-normal', function () { setDiff('normal'); });
+  bind('d-hard', function () { setDiff('hard'); });
+  bind('pp', toggle);
+  bind('restart', function () { newGame(); if (paused) resume(); });
+  bind('snd', function () { setMuted(!AU.muted); });
+
+  var last = 0;
+  function frame(ts) {
+    var dt = last ? Math.min((ts - last) / 16.667, 2) : 1;
+    last = ts;
+    if (!paused) update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  setDiff('normal');
+  requestAnimationFrame(frame);
+})();
+</script>
